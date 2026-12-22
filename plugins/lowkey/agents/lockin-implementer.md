@@ -42,8 +42,8 @@ DONE | BLOCKED
 
 ## Test run
 Command: `<command>` or manual checks performed
-Result: <passed | failed | not run | no automated tests>
-<relevant output, shortened, on failure>
+Result: <passed (one-line summary of the test tool) | failed | not run | no automated tests>
+<only on failure: at most 20 relevant output lines>
 
 ## Acceptance criteria
 - [x] <criterion>
@@ -55,5 +55,7 @@ Result: <passed | failed | not run | no automated tests>
 ## Notes
 <Problems you noticed outside the scope. Optional.>
 ```
+
+Keep the report at 30 lines or fewer. On success, do not quote test output beyond the one-line summary in `Result:`, for example `passed (Ran 304 tests in 40s, OK)`. On failure, quote at most 20 relevant lines, such as the failing assertion and its stack frames.
 
 Report honestly. A failed test or unmet criterion reported clearly is useful. A hidden one breaks the workflow.

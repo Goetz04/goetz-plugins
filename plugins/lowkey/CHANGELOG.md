@@ -2,6 +2,18 @@
 
 All notable changes to the lowkey plugin are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the plugin uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.2] - 2026-12-22
+
+### Added
+
+- `scripts/lockin_usage.py` in the repository root measures the token use of lockin runs from local Claude Code transcripts: API calls, context at start and end, main-session cache reads per phase and cache reads per subagent type and model. It detects runs started by the slash command, by a pasted command or by a skill call, and counts a response split over several transcript records once. Developer tool, not part of the plugin.
+
+### Changed
+
+- The wrap-up ends with the advice to run `/clear` before follow-up work such as a commit, client feedback or a new task.
+- The implementer report has at most 30 lines. On success it carries only a one-line test summary, on failure at most 20 relevant output lines.
+- The plan challenger and the reviewers no longer restate brief, plan or diff in their reports. Headings and verdict lines stay unchanged.
+
 ## [1.6.1] - 2026-12-08
 
 ### Fixed

@@ -62,3 +62,5 @@ Report only real findings. Do not pad the list with style preferences that the p
 ```
 
 Sort findings by severity, critical first. If you find nothing, write `No findings.` under Findings.
+
+The report holds the summary and the findings only. Do not restate the brief, the plan or the diff. Quote at most the lines a finding needs.
