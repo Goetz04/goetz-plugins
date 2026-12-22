@@ -1,12 +1,14 @@
 # Lock in - Phase 5 and wrap-up
 
-This file continues `phase-4.md` in the same directory. The state rules and the git rules of `SKILL.md` apply here. Section references like 1.3 or 2.1 point to `SKILL.md`, 4.1 and 4.2 point to `phase-4.md`.
+This file continues `phase-4.md` in the same directory. The state rules and the git rules of `SKILL.md` and the formats in `state-format.md` apply here. Section references like 1.3 or 2.1 point to `SKILL.md`, 4.1 and 4.2 point to `phase-4.md`.
 
 ## Phase 5 - Review
 
 Goal of this phase: an independent review of the complete change.
 
 ### 5.1 Collect diff and test output
+
+Read `state-format.md` if it is not in your context.
 
 The reviewers have no Bash access. They only read files, so a review cannot change the code under review or trigger side effects. You run the commands for them and write the results to `.lockin/<slug>/review/`. The reviewers read these files with the Read tool, so diff and output do not pass through your context or the prompts.
 
@@ -50,28 +52,12 @@ Set `current_phase` to `wrap-up` in `state.md`. Then give the user a final summa
 - **Findings**: fixed findings, rejected findings with reasons, open findings
 - **Tests**: which commands ran and their result, from `state.md`. Report failures with their recorded excerpt, never hide them.
 - **Deviations**: any difference from the approved plan and why
-- **Commit proposal**: a commit message in the style of `git log --oneline -10`, or in Conventional Commits style if the log is empty. Add a PR description draft with summary, changes per package, test results and open findings. List the exact paths to stage: the `changed` and `untracked` lists of `snapshot.py --base <base> --paths` with one `--exclude` per pre-existing path.
+- **Commit proposal**: a commit message in the style of `git log --oneline -10`, or in Conventional Commits style if the log is empty. Add a PR description draft with summary, changes per package, test results and open findings. List the exact paths to stage: the `changed` and `untracked` lists of `snapshot.py --base <base> --paths` with one `--exclude` per pre-existing path. Apply the path list rules of `state-format.md`.
 - **Stats**: a short block of at most 6 lines from the run stats in `state.md`: challenge rounds of the maximum, attempts per package with model, findings per reviewer as fixed, rejected and open.
 
 ### Draft pull request
 
-Skip this section if `state.md` records no `issue`. Otherwise ask once whether to open a draft pull request (GitHub) or merge request (GitLab) for the issue, and set `draft_pr: pending` in `state.md` while the question is open. Without an explicit yes, record `draft_pr: declined` and continue with the cleanup. You never commit and never push. The user does both.
-
-On yes, check the preconditions:
-
-1. The current branch from `git rev-parse --abbrev-ref HEAD` is not the default branch from the git rules in `SKILL.md`.
-2. `git rev-list --count <default>..HEAD` is greater than 0.
-3. The branch has an upstream, so `git rev-parse --abbrev-ref --symbolic-full-name @{upstream}` succeeds, and `git rev-list --count @{upstream}..HEAD` is 0.
-4. No path from the staging list of the commit proposal shows up in `changed` or `untracked` of `snapshot.py --base HEAD --paths` with one `--exclude` per pre-existing path.
-
-If a precondition fails, name it and tell the user to commit and push. Then wait. When the user reports the push, check again. When the user wants to skip, print the PR description draft in the chat, record `draft_pr: skipped` and continue with the cleanup.
-
-If all preconditions hold, write the PR description draft plus a last line `Closes #<issue>` to `.lockin/<slug>/pr-body.md`. Show the user the complete body and the exact command, and say that the pull request is visible to everyone who can read the repository. If the findings list holds open security findings, warn about them. Run the command only after an explicit yes to this text:
-
-- GitHub: `gh pr create --draft --title '<commit subject>' --body-file "<repo>/.lockin/<slug>/pr-body.md"`
-- GitLab: `glab mr create --draft --title '<commit subject>' --description "$(cat "<repo>/.lockin/<slug>/pr-body.md")" --yes`
-
-Put the title in single quotes and replace each `'` in it with `'\''`. Never put the title in double quotes, because the shell expands `$`, backticks and backslashes there. Record `draft_pr: <url>` from the output, or `draft_pr: failed` with the error. On a failure, report the error and do not retry. Then continue with the cleanup, which also deletes `pr-body.md`.
+If `state.md` records `issue: <number>`, read `issue-backchannel.md` and follow `Draft pull request`. Otherwise skip it.
 
 Set `current_phase` to `done` in `state.md`. Then clean up:
 

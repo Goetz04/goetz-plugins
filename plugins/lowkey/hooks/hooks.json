@@ -1,5 +1,5 @@
 {
-  "description": "Guard for the lockin subagents: blocks secret files including project globs from .lockin-guard.json, writes outside the repository or to .lockin/ and .git/, Bash commands outside the allowlist in .lockin/active.json, git writes and risky git options, nested shells and package installs, also behind ddev and docker wrappers. Other agents and the main session pass through.",
+  "description": "Guard for the lockin subagents: blocks secret files including project globs from .lockin-guard.json, writes outside the repository or to .lockin/ and .git/, Bash commands outside the allowlist in .lockin/active.json, git writes and risky git options, nested shells and package installs, also behind ddev and docker wrappers. Other agents and the main session pass through. A SessionStart hook for compaction and resume names open lockin runs, the files to read again and the consent rule, and never blocks.",
   "hooks": {
     "PreToolUse": [
       {
@@ -8,6 +8,18 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v python3 >/dev/null 2>&1 && python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session.py\" || true",
             "timeout": 10
           }
         ]

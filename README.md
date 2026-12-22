@@ -111,7 +111,7 @@ The item format of the fix packs and the idea of per-object approval for destruc
 
 ## State files
 
-The skill keeps its state in `.lockin/<slug>/` at the repository root: `state.md` (brief, baseline, challenge log, approval, package status, findings), `plan.md` with the work package list, one file per work package under `packages/` and, during the review only, the diff and test output under `review/`. This lets you continue a run after a context compaction or in a new session with `--resume`. A recorded approval is never enough on resume. The skill asks you again before it continues implementing. `state.md` also records the mode and the run stats.
+The skill keeps its state in `.lockin/<slug>/` at the repository root: `state.md` (brief, baseline, challenge log, approval, package status, findings), `plan.md` with the work package list, one file per work package under `packages/` and, during the review only, the diff and test output under `review/`. This lets you continue a run after a context compaction or in a new session with `--resume`. A recorded approval is never enough on resume. The skill asks you again before it continues implementing. `state.md` also records the mode and the run stats. It also lists `rules_files`, the files the task brief declares binding. The skill reads them again after a compaction and on resume. The formats of `state.md` stand in `state-format.md`. The issue steps stand in `issue-backchannel.md`, which a run without issue input never reads.
 
 The skill offers to add `.lockin/` to `.git/info/exclude`. It never edits your `.gitignore`. Do not commit `.lockin/`.
 
@@ -130,6 +130,19 @@ A finished run cleans up after itself. The skill deletes `review/` at the end of
 The three reviewers have no Bash access, so they cannot change the code under review or run commands with side effects. The main session runs `git diff` and the test commands and writes the complete diff and test output to files that both reviewers read.
 
 The implementer runs on Haiku by default. The main session switches to Sonnet for packages with logic across several files and for the second attempt on a failed package.
+
+## Session hook
+
+The plugin ships a `SessionStart` hook for the sources `compact` and `resume`. It tells the main session which lockin run is open and which files it must read again, because a compaction keeps only part of the skill text.
+
+- It reports every run in `.lockin/*/state.md` whose `current_phase` is not `done`, with slug and phase, and names the phase file for the run of this conversation. A run counts as the run of this conversation only if the transcript holds a Write, Edit or MultiEdit call on its `state.md`. Other open runs appear in one line that tells the model to ignore them unless you ask. Without a readable transcript, every open run gets the generic line that asks the model to check whether this conversation runs it.
+- After a compaction, the model reads `state.md`, the phase file and the `rules_files` again. Phases 4, 5 and the wrap-up also add `state-format.md`. After a session resume, it runs the checks of `resume.md` and waits for your explicit continue.
+- It repeats that an approval recorded in `state.md` is information, not consent, and that lockin never commits or pushes unless you ask.
+- It warns about an upgrade command with a `started` entry and no `done` entry, and it names a TYPO3 upgrade roadmap with a handed-off step.
+- The output holds only slug, phase, validated `rules_files` paths, step numbers and fixed plugin and repository paths. Other text from `state.md` never reaches the model through the hook.
+- It never names secret files, files that match `secret_globs` or files under `.git/` as rules files. It always reports the run of this conversation and lists at most ten other open runs, newest first. It reads `current_phase` and `rules_files` only from the header block of `state.md`.
+- It prints nothing when no run is open and no roadmap step is handed off, outside a git repository, for the sources `startup` and `clear`, and when the repository tracks files under `.lockin/` in any letter case, because a tracked `.lockin/` is never lockin's own state.
+- It never blocks and always exits 0. Without `python3` it stays silent.
 
 ## Guard hook
 
@@ -187,7 +200,7 @@ Native Windows without a POSIX shell is not supported, use WSL.
 ## Development
 
 ```text
-python3 -m unittest discover tests      # guard hook and script tests
+python3 -m unittest discover tests      # guard hook, session hook, script and skill text tests
 python3 scripts/check_metadata.py       # marketplace.json and plugin.json agree
 python3 scripts/lockin_usage.py ~/.claude/projects/<project>   # token use per lockin run
 claude plugin validate . --strict       # marketplace manifest

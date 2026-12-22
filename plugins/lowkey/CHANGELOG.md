@@ -2,6 +2,22 @@
 
 All notable changes to the lowkey plugin are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the plugin uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- A `SessionStart` hook for compaction and resume (`hooks/session.py`). It names open lockin runs with slug, phase and the files to read again, separates the run of this conversation from other open runs by the Write, Edit and MultiEdit calls in the transcript, repeats the consent rule and names a TYPO3 upgrade roadmap with a handed-off step. It stays silent without an open run or handed-off step, outside git and in repositories that track `.lockin/`, never names secret files as rules files and never blocks.
+- `skills/lockin/state-format.md` holds the `state.md` fields, the run stats format, the snapshot pipeline, the `Verification` command format and the ignore check.
+- `skills/lockin/issue-backchannel.md` holds the issue fetch, the issue comment offer and the draft pull request section. A run without issue input never reads it.
+- `state.md` records `rules_files`, the files the task brief declares binding. `resume.md` and the session hook name them for re-reading.
+
+### Changed
+
+- `skills/lockin/SKILL.md` starts with an `## Invariants` block before the task input and shrinks below 16000 bytes. `$ARGUMENTS` appears once, so a long task input no longer expands five times.
+- `resume.md` checks `## Upgrade commands` before anything else, shows a `started` entry without `done` and never repeats the command.
+- The TYPO3 upgrade step brief tells lockin to record `.lockin/upgrade/references/process.md` under `rules_files`.
+- `issue` stands in `state.md` only with a number. Issue triggers read `issue: <number>`.
+
 ## [1.6.2] - 2026-12-22
 
 ### Added

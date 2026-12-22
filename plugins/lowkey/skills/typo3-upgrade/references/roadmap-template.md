@@ -93,7 +93,7 @@ Section `## Outcome log`. One entry per step with:
 
 Every step brief starts with this line for lockin:
 
-`This is a step brief of /lowkey:typo3-upgrade. Treat it as the task description. Read .lockin/upgrade/references/process.md completely before Phase 2. The sections named under Gates and Command classes bind this step.`
+`This is a step brief of /lowkey:typo3-upgrade. Treat it as the task description. Read .lockin/upgrade/references/process.md completely before Phase 2. The sections named under Gates and Command classes bind this step. Record .lockin/upgrade/references/process.md under rules_files in state.md.`
 
 Then the brief follows this template. The text after each section name tells the skill what to write.
 

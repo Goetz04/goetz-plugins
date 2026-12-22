@@ -1,6 +1,6 @@
 # Lock in - Phase 4
 
-This file continues `SKILL.md` in the same directory. The state rules, the git rules and the work package rules in 2.1 of `SKILL.md` apply here. Section references like 1.3 or 2.1 point to `SKILL.md`.
+This file continues `SKILL.md` in the same directory. The state rules, the git rules and the work package rules in 2.1 of `SKILL.md` and the formats in `state-format.md` apply here. Section references like 1.3 or 2.1 point to `SKILL.md`.
 
 ## Phase 4 - Implementation
 
@@ -47,6 +47,8 @@ Pre-existing user changes, never modify: <paths or "none">
 If a package needs a decision you have not made, make it now and write it into the package. The implementer is not allowed to make architecture decisions.
 
 ### 4.2 Set the base and run the packages
+
+Read `state-format.md` if it is not in your context. It holds the path list and exclude rules and the run stats format.
 
 Before the first package:
 
