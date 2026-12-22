@@ -39,27 +39,34 @@ def check_not_symlink(path: str) -> None:
 
 def resolve_out(repo: str, out: str) -> tuple[str, bool]:
     """Validate the output folder and return (absolute path, is_review_form)."""
-    abs_out = os.path.abspath(out)
-    parts = os.path.relpath(abs_out, repo).split(os.sep)
+    usage_error = UsageError(
+        f"--out must be .lockin/<slug>/review or .lockin/review-<name> inside the repo: {out}"
+    )
+    # Split lexically so that a symlinked repository path still matches the real repo root.
+    head, leaf = os.path.split(os.path.abspath(out))
+    head2, middle = os.path.split(head)
+    head3, outer = os.path.split(head2)
     review_form = False
-    if len(parts) == 3 and parts[0] == ".lockin" and parts[2] == "review":
-        validate_slug(parts[1])
-    elif (
-        len(parts) == 2
-        and parts[0] == ".lockin"
-        and parts[1].startswith(REVIEW_PREFIX)
-        and len(parts[1]) > len(REVIEW_PREFIX)
-    ):
-        validate_slug(parts[1])
-        review_form = True
+    if leaf == "review" and outer == ".lockin":
+        prefix = head3
+        slug = middle
     else:
-        raise UsageError(
-            f"--out must be .lockin/<slug>/review or .lockin/review-<name> inside the repo: {out}"
-        )
+        prefix, outer = os.path.split(head)
+        if outer != ".lockin" or not leaf.startswith(REVIEW_PREFIX) or len(leaf) <= len(REVIEW_PREFIX):
+            raise usage_error
+        slug = leaf
+        review_form = True
+    if os.path.realpath(prefix) != repo:
+        raise usage_error
+    validate_slug(slug)
     lockin = os.path.join(repo, ".lockin")
+    if review_form:
+        abs_out = os.path.join(lockin, slug)
+    else:
+        abs_out = os.path.join(lockin, slug, "review")
     check_not_symlink(lockin)
     if not review_form:
-        slug_dir = os.path.join(lockin, parts[1])
+        slug_dir = os.path.join(lockin, slug)
         check_not_symlink(slug_dir)
         if not os.path.isdir(slug_dir):
             raise UsageError(f"folder does not exist: {slug_dir}")

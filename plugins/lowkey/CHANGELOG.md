@@ -2,6 +2,24 @@
 
 All notable changes to the lowkey plugin are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the plugin uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.1] - 2026-12-08
+
+### Fixed
+
+- `redact.py` redacts PHP array output: `'key' => 'value'`, print_r `[key] => value`, var_dump `["key"]=> string(n) "value"` in one line and the two-line var_dump form of plain PHP and Xdebug, including the visibility markers `:protected` and `:private`. It also redacts `:=` assignments, `--password <value>` and similar flags, `mysql -p<value>` and `glpat-` tokens, and knows the keys `pwd`, `passphrase` and `encryptionKey`. An unquoted value keeps its commas, so an argon2 hash such as `installToolPassword` loses all of it.
+- `redact.py` exits with 1 based on a separate detector. A keyword with a separator and a value that is not `[REDACTED]` counts as a hit, also behind an unterminated quote. The rule `key-value` is now `keyword`, plus `cli-flag`, `mysql-password` and `var-dump`.
+- `snapshot.py` no longer fails on an untracked broken symlink, an untracked symlink to a directory or an untracked nested repository. It hashes a symlink by its link target, like git does, and records a nested repository by its HEAD commit or `nested-repo:no-head`.
+- `collect_review.py` accepts an `--out` path that reaches the repository through a symlink. A symlinked `.lockin`, a symlinked slug folder and a symlinked output folder still exit with 2.
+
+### Notes
+
+- A fingerprint from 1.6.0 or older differs once in a repo with untracked symlinks to files. `resume.md` says so and reruns `collect_review.py prepare` in Phase 5.
+- The detector rules `cli-flag` and `mysql-password` stay close to their redaction rules and are therefore not independent.
+- A multi-line var_dump string after a secret key gives exit 1 instead of redaction. A one-line print_r property of a class whose name holds a keyword, for example `[cost:App\Security\PasswordHasher:private] => 12`, loses its value too.
+- Changes inside the work tree of a nested repository do not show in the snapshot, only its HEAD does.
+- The TYPO3 DebuggerUtility plaintext form `password => protected 'value'` is covered defensively. The format is unverified.
+- A line of about one million characters made only of keywords takes up to about 2.5 seconds to redact. The cost grows linearly.
+
 ## [1.6.0] - 2026-11-23
 
 ### Added

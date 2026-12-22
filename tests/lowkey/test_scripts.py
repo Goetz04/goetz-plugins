@@ -177,6 +177,63 @@ class SnapshotTest(ScriptRepoTestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("snapshot.py", result.stderr.decode("utf-8", "replace"))
 
+    def symlink(self, target: str, name: str) -> None:
+        """Create a symlink below the repo or skip the test on a platform without symlinks."""
+        try:
+            os.symlink(target, os.path.join(self.repo, name))
+        except OSError as error:
+            self.skipTest(f"symlinks are not available: {error}")
+
+    def init_nested(self, name: str, commit: bool) -> str:
+        """Create a nested repository below the repo and return its path."""
+        nested = os.path.join(self.repo, name)
+        os.mkdir(nested)
+        subprocess.run(["git", "-c", "init.defaultBranch=main", "init", "-q", nested], check=True)
+        git(nested, "config", "user.name", "test")
+        git(nested, "config", "user.email", "test@example.invalid")
+        git(nested, "config", "commit.gpgsign", "false")
+        if commit:
+            git(nested, "commit", "-q", "--allow-empty", "-m", "nested")
+        return nested
+
+    def test_broken_symlink(self) -> None:
+        self.symlink("missing-target", "broken")
+        snap = self.snapshot()
+        expected = subprocess.run(
+            ["git", "-C", self.repo, "hash-object", "--stdin"],
+            input=b"missing-target",
+            capture_output=True,
+            check=True,
+        ).stdout.decode("ascii").strip()
+        self.assertEqual(snap["untracked_files"]["broken"], expected)
+
+    def test_symlink_to_directory(self) -> None:
+        self.symlink("src", "dirlink")
+        snap = self.snapshot()
+        self.assertIn("dirlink", snap["untracked_files"])
+
+    def test_symlink_target_change(self) -> None:
+        self.write("a", "a\n")
+        self.write("b", "b\n")
+        self.symlink("a", "link")
+        before = self.snapshot()
+        os.remove(os.path.join(self.repo, "link"))
+        self.symlink("b", "link")
+        after = self.snapshot()
+        self.assertEqual(before["status"], after["status"])
+        self.assertNotEqual(before["untracked_hash"], after["untracked_hash"])
+        self.assertNotEqual(before["fingerprint"], after["fingerprint"])
+
+    def test_nested_repo_with_commit(self) -> None:
+        nested = self.init_nested("nested", commit=True)
+        snap = self.snapshot()
+        self.assertEqual(snap["untracked_files"]["nested/"], git(nested, "rev-parse", "HEAD").strip())
+
+    def test_nested_repo_without_commit(self) -> None:
+        self.init_nested("nested", commit=False)
+        snap = self.snapshot()
+        self.assertEqual(snap["untracked_files"]["nested/"], "nested-repo:no-head")
+
 
 class CleanupTest(ScriptRepoTestCase):
     def cleanup(self, slug: str, target: str) -> subprocess.CompletedProcess[bytes]:
@@ -374,6 +431,56 @@ class CollectReviewTest(ScriptRepoTestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
         self.assertTrue(os.path.isfile(os.path.join(out, "diff.patch")))
 
+    def make_repo_link(self) -> str:
+        """Create a symlink to the repo and return its path, skip the test if symlinks fail."""
+        link = os.path.join(self.tmp, "repo link")
+        try:
+            os.symlink(self.repo, link)
+        except OSError as error:
+            self.skipTest(f"symlinks are not available: {error}")
+        return link
+
+    def prepare_via(self, repo: str, out: str) -> subprocess.CompletedProcess[bytes]:
+        """Run prepare with explicit --repo and --out values."""
+        return run_script("collect_review.py", "prepare", "--out", out, "--repo", repo)
+
+    def test_symlinked_repo_path_slug_form(self) -> None:
+        link = self.make_repo_link()
+        out = os.path.join(link, ".lockin", "s", "review")
+        result = self.prepare_via(link, out)
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".lockin", "s", "review", "diff.patch")))
+        run = run_script(
+            "collect_review.py", "run", "--out", out, "--index", "1", "--command", "true", "--repo", link
+        )
+        self.assertEqual(run.returncode, 0, run.stderr.decode("utf-8", "replace"))
+
+    def test_symlinked_repo_path_review_form(self) -> None:
+        link = self.make_repo_link()
+        shutil.rmtree(os.path.join(self.repo, ".lockin"))
+        result = self.prepare_via(link, os.path.join(link, ".lockin", "review-x"))
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".lockin", "review-x", "diff.patch")))
+
+    def test_symlinked_lockin_via_repo_link(self) -> None:
+        link = self.make_repo_link()
+        shutil.rmtree(os.path.join(self.repo, ".lockin"))
+        outside = os.path.join(self.tmp, "outside")
+        os.makedirs(os.path.join(outside, "s"))
+        os.symlink(outside, os.path.join(self.repo, ".lockin"))
+        result = self.prepare_via(link, os.path.join(link, ".lockin", "s", "review"))
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(os.listdir(os.path.join(outside, "s")), [])
+
+    def test_slug_symlink_to_other_slug(self) -> None:
+        self.write(".lockin/t/review/keep.txt", "keep\n")
+        os.symlink(
+            os.path.join(self.repo, ".lockin", "t"), os.path.join(self.repo, ".lockin", "s2")
+        )
+        result = self.prepare_via(self.repo, os.path.join(self.repo, ".lockin", "s2", "review"))
+        self.assertEqual(result.returncode, 2)
+        self.assertTrue(os.path.exists(os.path.join(self.repo, ".lockin", "t", "review", "keep.txt")))
+
     def test_head_mode(self) -> None:
         self.write("it's.txt", "second\n")
         git(self.repo, "add", "-A")
@@ -536,6 +643,9 @@ class RedactTest(unittest.TestCase):
             ("repeated-keys", "password" * 100_000),
             ("unterminated-quote", 'password: "' + "a" * 1_000_000),
             ("key-begins", "-----BEGIN PRIVATE KEY-----\n" * 37_000),
+            ("ws-separator", "password" + " " * 1_000_000 + "=>"),
+            ("mysql-p", "mysql " + "-p" * 500_000),
+            ("cli-flags", "--password " * 200_000),
         ):
             with self.subTest(name=name):
                 self.put("cmd\n" + line + "\nexit: 0\n")
@@ -592,6 +702,111 @@ class RedactTest(unittest.TestCase):
     def test_missing_file(self) -> None:
         result = run_script("redact.py", os.path.join(self.tmp, "missing.txt"))
         self.assertEqual(result.returncode, 2)
+
+    def assert_redacts(self, source: str, expected: str) -> None:
+        """Redact a file with the given lines, expect exit 0, the exact output and an unchanged second run."""
+        self.put(f"cmd\n{source}\nexit: 0\n")
+        result = self.redact()
+        self.assertEqual(result.returncode, 0, result.stdout.decode("utf-8", "replace"))
+        first = self.get()
+        self.assertEqual(first, f"cmd\n{expected}\nexit: 0\n")
+        self.assertEqual(self.redact().returncode, 0)
+        self.assertEqual(self.get(), first)
+
+    def test_php_cli_and_token_forms(self) -> None:
+        cases = [
+            ("'password' => 'hunter2'", "'password' => '[REDACTED]'"),
+            ('["password"]=> string(7) "hunter2"', '["password"]=> string(7) "[REDACTED]"'),
+            ("[password] => hunter2", "[password] => [REDACTED]"),
+            ('"pwd": "hunter2"', '"pwd": "[REDACTED]"'),
+            ("--password hunter2", "--password [REDACTED]"),
+            ("mysql -uroot -prootpw", "mysql -uroot -p[REDACTED]"),
+            ("glpat-abcdefghij0123456789", "[REDACTED]"),
+            ("[password:protected] => hunter2", "[password:protected] => [REDACTED]"),
+            (
+                "[password:App\\Entity\\User:private] => hunter2",
+                "[password:App\\Entity\\User:private] => [REDACTED]",
+            ),
+            ('password := "hunter2"', 'password := "[REDACTED]"'),
+        ]
+        for source, expected in cases:
+            with self.subTest(source=source):
+                self.assert_redacts(source, expected)
+
+    def test_extra_key_and_flag_forms(self) -> None:
+        cases = [
+            ("'encryptionKey' => 'abc'", "'encryptionKey' => '[REDACTED]'"),
+            ('"passphrase": "x"', '"passphrase": "[REDACTED]"'),
+            (
+                "installToolPassword: $argon2i$v=19$m=65536,t=16,p=1$abc$def",
+                "installToolPassword: [REDACTED]",
+            ),
+            ("--db-password 'a b'", "--db-password [REDACTED]"),
+            ("mysql -uroot -p app", "mysql -uroot -p app"),
+        ]
+        for source, expected in cases:
+            with self.subTest(source=source):
+                self.assert_redacts(source, expected)
+
+    def test_two_line_var_dump(self) -> None:
+        value = '  string(7) "hunter2"'
+        redacted = '  string(7) "[REDACTED]"'
+        cases = [
+            ('  ["password"]=>', value, redacted),
+            ('  ["password":protected]=>', value, redacted),
+            ('  ["password":"App\\Entity\\User":private]=>', value, redacted),
+            ("  'password' =>", value, redacted),
+            ("  private $password =>", value, redacted),
+            ('  ["pwd"]=>', "  int(1234)", "  [REDACTED]"),
+        ]
+        for key_line, value_line, expected in cases:
+            with self.subTest(key_line=key_line):
+                self.assert_redacts(f"{key_line}\n{value_line}", f"{key_line}\n{expected}")
+
+    def test_var_dump_key_before_exit_line(self) -> None:
+        self.put('cmd\n  ["password"]=>\nexit: timeout\n')
+        self.assertIn(self.redact().returncode, (0, 1))
+        self.assertEqual(self.get(), 'cmd\n  ["password"]=>\nexit: timeout\n')
+
+    def test_harmless_var_dump_follow_lines(self) -> None:
+        cases = [
+            '  ["password"]=>\n  enum(Suit::Hearts)',
+            '  ["password"]=>\n  class App\\Security\\Token#5 (2) {',
+            '  ["password"]=>\n  uninitialized(?string)',
+            '  ["cost":"App\\Security\\PasswordHasher":private]=>\n  int(12)',
+        ]
+        for source in cases:
+            with self.subTest(source=source):
+                self.put(f"cmd\n{source}\nexit: 0\n")
+                self.assertEqual(self.redact().returncode, 0)
+                self.assertEqual(self.get(), f"cmd\n{source}\nexit: 0\n")
+
+    def test_unredactable_values_exit_one(self) -> None:
+        for source in ("'password' => 'abc", "'password'           => 'abc", "'password' => 'secretXYZ"):
+            with self.subTest(source=source):
+                content = f"cmd\n{source}\nexit: 0\n"
+                self.put(content)
+                result = self.redact()
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(self.get(), content)
+                self.assertIn(f"{self.path}:2: keyword", result.stdout.decode("utf-8"))
+
+    def test_multi_line_var_dump_string_exits_one(self) -> None:
+        content = 'cmd\n  ["password"]=>\n  string(20) "line1\nline2"\nexit: 0\n'
+        self.put(content)
+        result = self.redact()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{self.path}:3: var-dump", result.stdout.decode("utf-8"))
+        self.assertIn("line1", self.get())
+
+    def test_trace_lines_stay_unchanged(self) -> None:
+        content = (
+            "cmd\nApp\\Security\\TokenStorage->getToken()\nE   assert token == expected\n"
+            "1) App\\Tests\\TokenTest::testExpired\ntests/test_token.py::test_refresh PASSED\nexit: 0\n"
+        )
+        self.put(content)
+        self.assertEqual(self.redact().returncode, 0)
+        self.assertEqual(self.get(), content)
 
 
 if __name__ == "__main__":

@@ -25,13 +25,44 @@ import argparse  # noqa: E402
 import json  # noqa: E402
 
 CHUNK_SIZE = 200
+NESTED_NO_HEAD = "nested-repo:no-head"
+
+
+def nested_repo_value(repo: str, path: str) -> str:
+    """Return the HEAD commit of the nested repository at path, or NESTED_NO_HEAD if it has none."""
+    try:
+        out = run_git(
+            os.path.join(repo, path), ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]
+        )
+    except GitError:
+        return NESTED_NO_HEAD
+    return out.decode("ascii").strip()
+
+
+def symlink_value(repo: str, path: str) -> str:
+    """Return the blob hash git stores for the symlink at path. This is the hash of its link target."""
+    target = os.readlink(os.fsencode(os.path.join(repo, path)))
+    return hash_bytes(repo, target)
 
 
 def hash_untracked(repo: str, paths: list[str]) -> dict[str, str]:
-    """Return a map of untracked path to blob hash. Hash in chunks to keep argv short."""
+    """Return a map of untracked path to a value, one entry per path.
+
+    A nested repository (path ends with "/") maps to its HEAD commit or NESTED_NO_HEAD.
+    A symlink maps to the blob hash of its link target. It never follows the link.
+    Any other path maps to its blob hash, computed in chunks to keep argv short.
+    """
     files: dict[str, str] = {}
-    for start in range(0, len(paths), CHUNK_SIZE):
-        chunk = paths[start : start + CHUNK_SIZE]
+    regular: list[str] = []
+    for path in paths:
+        if path.endswith("/"):
+            files[path] = nested_repo_value(repo, path)
+        elif os.path.islink(os.path.join(repo, path)):
+            files[path] = symlink_value(repo, path)
+        else:
+            regular.append(path)
+    for start in range(0, len(regular), CHUNK_SIZE):
+        chunk = regular[start : start + CHUNK_SIZE]
         out = run_git(repo, ["hash-object", "--", *chunk]).decode("ascii")
         hashes = out.split()
         if len(hashes) != len(chunk):
