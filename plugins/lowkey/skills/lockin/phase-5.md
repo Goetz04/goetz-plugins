@@ -81,3 +81,5 @@ Set `current_phase` to `done` in `state.md`. Then clean up:
 - If the delete fails, report the error and the path. Do not retry with other commands.
 
 Do not commit and do not push unless the user asks for it. The user reviews the change first and decides how it enters the history. If the user asks for a commit, show `git status` and `git diff --cached --name-only` first. If the index already holds paths outside the list, ask the user to unstage them or to confirm them. Stage only the listed paths.
+
+End the run with a last message to the user, after the cleanup and after the draft pull request flow. Tell them to run `/clear` before any follow-up work such as a commit, client feedback or a new task, because every further message in this session carries the full run context. Uncommitted changes stay in the working tree. Tell them to copy the commit proposal and the PR description draft first if they need them.

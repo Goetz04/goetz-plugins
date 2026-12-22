@@ -1,0 +1,3 @@
+{"type": "user", "timestamp": "2026-12-01T12:00:00Z", "message": {"content": "What does this function do?"}}
+{"type": "assistant", "timestamp": "2026-12-01T12:00:05Z", "message": {"id": "msg_b1", "model": "claude-opus-test", "usage": {"input_tokens": 100, "cache_read_input_tokens": 1000}, "content": [{"type": "text", "text": "It reads."}]}}
+{"type": "assistant", "timestamp": "2026-12-01T12:01:00Z", "message": {"id": "msg_b2", "model": "claude-opus-test", "usage": {"input_tokens": 100, "cache_read_input_tokens": 2000}, "content": [{"type": "text", "text": "Done."}]}}

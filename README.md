@@ -189,9 +189,12 @@ Native Windows without a POSIX shell is not supported, use WSL.
 ```text
 python3 -m unittest discover tests      # guard hook and script tests
 python3 scripts/check_metadata.py       # marketplace.json and plugin.json agree
+python3 scripts/lockin_usage.py ~/.claude/projects/<project>   # token use per lockin run
 claude plugin validate . --strict       # marketplace manifest
 claude plugin validate plugins/lowkey --strict
 ```
+
+`lockin_usage.py` reads the local session transcripts of a project directory or a single `.jsonl` file and prints per lockin run the API calls, the context at start and end, the cache reads of the main session per phase and the cache reads per subagent type and model. Add `--json` for machine-readable output. The phases follow the first Agent call of each kind: `before-challenger` covers Phase 1 and the plan writing, `review-and-after` covers the review, the wrap-up and any follow-up work in the same session. The script only reads.
 
 CI runs the unit tests on Python 3.9 and 3.12, plus the metadata check and both validations, on every push and pull request. The eval suite in `plugins/lowkey/evals/` runs locally only, before a release. Every case makes real model calls against your Claude login, so it counts against your plan usage. Install `bubblewrap` and `socat` first, because the cases grant Bash and need the sandbox.
 
@@ -208,7 +211,7 @@ claude plugin eval . --tag gate --ablation none --scaffold --trust-plugin --no-p
 
 ## Cost
 
-This workflow uses noticeably more tokens than a regular session. The plan challenger runs on Opus for up to three rounds, and every run starts several subagents for implementation and review. Use it for tasks where a wrong plan or an unreviewed change costs more than the extra tokens, not for small fixes. `--lite` saves two Opus rounds and one Sonnet reviewer per review round. `/lowkey:review` costs two Sonnet reviewer runs per call. `/lowkey:typo3-upgrade` itself runs no subagents. Every step costs one lockin run.
+This workflow uses noticeably more tokens than a regular session. The plan challenger runs on Opus for up to three rounds, and every run starts several subagents for implementation and review. Use it for tasks where a wrong plan or an unreviewed change costs more than the extra tokens, not for small fixes. `--lite` saves two Opus rounds and one Sonnet reviewer per review round. `/lowkey:review` costs two Sonnet reviewer runs per call. `/lowkey:typo3-upgrade` itself runs no subagents. Every step costs one lockin run. Run `/clear` after the wrap-up before you commit or start the next task, because every further message in the same session carries the full run context.
 
 ## License
 

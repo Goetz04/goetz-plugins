@@ -1,0 +1,2 @@
+{"type": "assistant", "isSidechain": true, "message": {"id": "msg_c1", "model": "claude-opus-test", "usage": {"cache_read_input_tokens": 100}, "content": []}}
+{"type": "assistant", "isSidechain": true, "message": {"id": "msg_c2", "model": "claude-opus-test", "usage": {"cache_read_input_tokens": 200}, "content": []}}

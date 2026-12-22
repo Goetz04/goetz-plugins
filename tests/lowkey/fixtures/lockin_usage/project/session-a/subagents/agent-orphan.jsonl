@@ -1,0 +1,1 @@
+{"type": "assistant", "isSidechain": true, "message": {"id": "msg_o1", "model": "claude-haiku-test", "usage": {"cache_read_input_tokens": 900}, "content": []}}
