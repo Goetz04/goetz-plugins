@@ -115,7 +115,7 @@ The skill keeps its state in `.lockin/<slug>/` at the repository root: `state.md
 
 The skill offers to add `.lockin/` to `.git/info/exclude`. It never edits your `.gitignore`. Do not commit `.lockin/`.
 
-A finished run cleans up after itself. The skill deletes `review/` at the end of Phase 5, because it holds raw test output. Test output gets redacted for tokens, passwords and keys before the reviewers read it. After the wrap-up summary, the skill deletes `.lockin/<slug>/`. `.lockin/` is not versioned, so the delete is final. Pass `--keep` to keep the state of a run, for example to debug it. An interrupted run always keeps its state for `--resume`.
+A finished run cleans up after itself. The skill deletes `review/` at the end of Phase 5, because it holds raw test output. Test output gets redacted for tokens, passwords and keys before the reviewers read it, including PHP array dumps from print_r and var_dump and passwords on command lines. A separate check flags any keyword with a value that is still visible, and the main session redacts those lines by hand. After the wrap-up summary, the skill deletes `.lockin/<slug>/`. `.lockin/` is not versioned, so the delete is final. Pass `--keep` to keep the state of a run, for example to debug it. An interrupted run always keeps its state for `--resume`.
 
 ## Subagents
 
